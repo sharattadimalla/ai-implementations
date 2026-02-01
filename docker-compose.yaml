@@ -1,0 +1,54 @@
+services:
+  # 1. The Ollama Service
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_storage:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # 2. Your FastAPI Endpoints
+  asset-api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: asset-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 3. The LangChain Agent
+  ai-agent:
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    container_name: ai-agent
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+      asset-api:
+        condition: service_healthy
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - API_BASE_URL=http://asset-api:8000
+    tty: true      # Keeps the terminal open
+    stdin_open: true
+
+volumes:
+  ollama_storage:
