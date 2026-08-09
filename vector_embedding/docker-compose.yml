@@ -12,5 +12,26 @@ services:
     volumes:
       - pgvector_data:/var/lib/postgresql/data
 
+  opensearch:
+    image: opensearchproject/opensearch:2.19.0
+    platform: linux/amd64
+    container_name: opensearch-node
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - bootstrap.memory_lock=true
+      - "OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+      - "9200:9200"
+      - "9600:9600"
+    volumes:
+      - opensearch_data:/usr/share/opensearch/data
+
 volumes:
   pgvector_data:
+  opensearch_data:
